@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="TruthLens AI – Intelligent Fake News Detection System using NLP, TF-IDF, and Logistic Regression.">
+  <title>{{ app_name }} – Intelligent Fake News Detection System</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563EB'/%3E%3Cpath d='M16 5l9 4v7c0 5.5-3.8 10.4-9 11.8C10.8 26.4 7 21.5 7 16V9l9-4z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M12.5 16l2.5 2.5 4.8-5' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Backdrop -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-header">
+        <a href="#overview" class="brand" data-nav="overview">
+          <div class="brand-logo" aria-hidden="true">
+            <i data-lucide="shield-check"></i>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">TruthLens AI</span>
+            <span class="brand-tag">NLP Classifier</span>
+          </div>
+        </a>
+        <button id="closeSidebarBtn" class="icon-btn mobile-only" aria-label="Close navigation menu">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-group-label">Workspace</div>
+        <button class="nav-item active" data-nav="overview" type="button">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-nav="analyze" type="button">
+          <i data-lucide="scan-search"></i>
+          <span>Analyze News</span>
+        </button>
+        <button class="nav-item" data-nav="history" type="button">
+          <i data-lucide="history"></i>
+          <span>Analysis History</span>
+          <span id="historyCountBadge" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" data-nav="samples" type="button">
+          <i data-lucide="flask-conical"></i>
+          <span>Sample News</span>
+        </button>
+
+        <div class="nav-group-label">Intelligence</div>
+        <button class="nav-item" data-nav="model" type="button">
+          <i data-lucide="cpu"></i>
+          <span>Model Insights</span>
+        </button>
+        <button class="nav-item" data-nav="about" type="button">
+          <i data-lucide="book-open"></i>
+          <span>About Project</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="modelStatusPill" class="status-pill status-checking">
+          <span class="status-dot"></span>
+          <span id="modelStatusText">Checking ML model...</span>
+        </div>
+        <p class="sidebar-footnote">
+          Local inference only. History stays in your browser.
+        </p>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-wrapper">
+      <!-- Top Navigation Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="openSidebarBtn" class="icon-btn mobile-only" aria-label="Open navigation menu">
+            <i data-lucide="menu"></i>
+          </button>
+          <div>
+            <h1 id="pageTitle" class="page-title">Overview</h1>
+            <p id="pageSubtitle" class="page-subtitle">System telemetry, recent predictions, and NLP pipeline summary</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div id="topbarAccuracyBadge" class="metric-chip" title="Evaluated test set accuracy">
+            <i data-lucide="activity"></i>
+            <span>Accuracy: <strong id="topbarAccuracyValue">--</strong></span>
+          </div>
+          <button class="btn btn-primary btn-sm" data-nav="analyze" type="button">
+            <i data-lucide="plus"></i>
+            <span>New Analysis</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Model Unavailable Alert Banner (shown dynamically if model files are missing) -->
+      <div id="modelAlertBanner" class="global-alert hidden" role="alert">
+        <i data-lucide="alert-triangle"></i>
+        <div class="global-alert-content">
+          <strong>ML Model Not Ready:</strong>
+          <span id="modelAlertMessage">Trained model files were not found. Run <code>python ml/train_model.py</code> to enable predictions.</span>
+        </div>
+      </div>
+
+      <!-- Main Page Content -->
+      <main class="content-area">
+        <!-- ===================== SECTION: OVERVIEW ===================== -->
+        <section id="page-overview" class="page-section active" aria-labelledby="pageTitle">
+          <!-- Hero Card -->
+          <div class="hero-card reveal-item">
+            <div class="hero-content">
+              <div class="hero-eyebrow">
+                <i data-lucide="sparkles"></i>
+                <span>Machine Learning Text Classification</span>
+              </div>
+              <h2 class="hero-title">Know What You Read. Question What You Share.</h2>
+              <p class="hero-subtitle">
+                Analyze news content using machine learning and natural language processing to identify potentially misleading information.
+              </p>
+              <div class="hero-actions">
+                <button class="btn btn-primary btn-lg" data-nav="analyze" type="button">
+                  <i data-lucide="scan-search"></i>
+                  <span>Analyze News</span>
+                </button>
+                <button id="exploreHowItWorksBtn" class="btn btn-secondary btn-lg" type="button">
+                  <i data-lucide="workflow"></i>
+                  <span>Explore How It Works</span>
+                </button>
+              </div>
+            </div>
+            <div class="hero-visual" aria-hidden="true">
+              <div class="pipeline-preview-card">
+                <div class="pipeline-row">
+                  <span class="pipe-dot blue"></span>
+                  <span class="pipe-label">1. Text Normalization</span>
+                  <span class="pipe-tag">NLTK + Regex</span>
+                </div>
+                <div class="pipeline-row">
+                  <span class="pipe-dot indigo"></span>
+                  <span class="pipe-label">2. TF-IDF Vectorization</span>
+                  <span class="pipe-tag">1–2 N-grams</span>
+                </div>
+                <div class="pipeline-row">
+                  <span class="pipe-dot emerald"></span>
+                  <span class="pipe-label">3. Logistic Regression</span>
+                  <span class="pipe-tag">Calibrated Proba</span>
+                </div>
+                <div class="pipeline-row">
+                  <span class="pipe-dot amber"></span>
+                  <span class="pipe-label">4. Linguistic Audit</span>
+                  <span class="pipe-tag">5 Signal Checks</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI Stats Cards -->
+          <div class="kpi-grid">
+            <div class="card kpi-card reveal-item">
+              <div class="kpi-header">
+                <span class="kpi-label">Total Analyses</span>
+                <div class="kpi-icon blue"><i data-lucide="layers"></i></div>
+              </div>
+              <div class="kpi-value" id="kpiTotal" data-count="0">0</div>
+              <div class="kpi-meta">Stored locally in browser</div>
+            </div>
+
+            <div class="card kpi-card reveal-item">
+              <div class="kpi-header">
+                <span class="kpi-label">Real Predictions</span>
+                <div class="kpi-icon green"><i data-lucide="check-circle-2"></i></div>
+              </div>
+              <div class="kpi-value text-success" id="kpiReal" data-count="0">0</div>
+              <div class="kpi-meta" id="kpiRealPct">0% of total analyses</div>
+            </div>
+
+            <div class="card kpi-card reveal-item">
+              <div class="kpi-header">
+                <span class="kpi-label">Fake Predictions</span>
+                <div class="kpi-icon red"><i data-lucide="shield-alert"></i></div>
+              </div>
+              <div class="kpi-value text-danger" id="kpiFake" data-count="0">0</div>
+              <div class="kpi-meta" id="kpiFakePct">0% of total analyses</div>
+            </div>
+
+            <div class="card kpi-card reveal-item">
+              <div class="kpi-header">
+                <span class="kpi-label">Low Confidence</span>
+                <div class="kpi-icon amber"><i data-lucide="help-circle"></i></div>
+              </div>
+              <div class="kpi-value text-warning" id="kpiLowConf" data-count="0">0</div>
+              <div class="kpi-meta">Confidence &lt; 62% threshold</div>
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="dashboard-grid-2">
+            <div class="card reveal-item">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Prediction Distribution</h3>
+                  <p class="card-subtitle">Breakdown of Real, Fake, and Low-Confidence outputs</p>
+                </div>
+              </div>
+              <div class="chart-container" id="distChartWrapper">
+                <canvas id="distributionChart"></canvas>
+                <div id="distEmptyState" class="empty-state">
+                  <i data-lucide="pie-chart"></i>
+                  <p>No analyses recorded yet</p>
+                  <span>Run your first news analysis to populate this chart.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card reveal-item">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Analysis Activity</h3>
+                  <p class="card-subtitle">Recent submission volume and classification split</p>
+                </div>
+              </div>
+              <div class="chart-container" id="activityChartWrapper">
+                <canvas id="activityChart"></canvas>
+                <div id="activityEmptyState" class="empty-state">
+                  <i data-lucide="bar-chart-3"></i>
+                  <p>No activity timeline yet</p>
+                  <span>Analyze articles or samples to track daily trends.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Activity + Model Performance Summary -->
+          <div class="dashboard-grid-2">
+            <div class="card reveal-item">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Recent Analysis Activity</h3>
+                  <p class="card-subtitle">Latest checks stored in LocalStorage</p>
+                </div>
+                <button class="btn btn-ghost btn-sm" data-nav="history" type="button">
+                  <span>View All</span>
+                  <i data-lucide="arrow-right"></i>
+                </button>
+              </div>
+              <div id="recentActivityContainer">
+                <div class="empty-state compact">
+                  <i data-lucide="inbox"></i>
+                  <p>No recent analyses</p>
+                  <span>Your recent predictions will appear here for quick review.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card reveal-item">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Model Performance Summary</h3>
+                  <p class="card-subtitle" id="overviewModelDataset">Evaluated on held-out test split</p>
+                </div>
+                <button class="btn btn-ghost btn-sm" data-nav="model" type="button">
+                  <span>Details</span>
+                  <i data-lucide="arrow-right"></i>
+                </button>
+              </div>
+              <div id="overviewModelSummary" class="model-summary-grid">
+                <div class="mini-metric">
+                  <span class="mini-label">Accuracy</span>
+                  <span class="mini-value" id="ovAccuracy">--</span>
+                </div>
+                <div class="mini-metric">
+                  <span class="mini-label">Precision</span>
+                  <span class="mini-value" id="ovPrecision">--</span>
+                </div>
+                <div class="mini-metric">
+                  <span class="mini-label">Recall</span>
+                  <span class="mini-value" id="ovRecall">--</span>
+                </div>
+                <div class="mini-metric">
+                  <span class="mini-label">F1-Score</span>
+                  <span class="mini-value" id="ovF1">--</span>
+                </div>
+              </div>
+              <div class="model-meta-footer">
+                <div><strong>Algorithm:</strong> <span id="ovAlgorithm">TF-IDF + Logistic Regression</span></div>
+                <div><strong>Records:</strong> <span id="ovRecords">--</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- How It Works -->
+          <div id="howItWorksSection" class="card reveal-item">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">How TruthLens AI Works</h3>
+                <p class="card-subtitle">End-to-end statistical NLP classification pipeline</p>
+              </div>
+            </div>
+            <div class="steps-grid">
+              <div class="step-card">
+                <div class="step-num">01</div>
+                <h4>Input &amp; Validation</h4>
+                <p>Headlines and article bodies are validated for length and structure before entering the local Flask API.</p>
+              </div>
+              <div class="step-card">
+                <div class="step-num">02</div>
+                <h4>NLP Preprocessing</h4>
+                <p>Text undergoes Unicode normalization, URL masking, punctuation cleanup, and negation-preserving stopword filtering.</p>
+              </div>
+              <div class="step-card">
+                <div class="step-num">03</div>
+                <h4>TF-IDF &amp; Logistic Regression</h4>
+                <p>Unigrams and bigrams are weighted via TF-IDF and scored by a trained Logistic Regression classifier to produce class probabilities.</p>
+              </div>
+              <div class="step-card">
+                <div class="step-num">04</div>
+                <h4>Linguistic Audit &amp; Report</h4>
+                <p>Surface statistics and sensationalism cues are surfaced alongside model confidence, ready to export as TXT, JSON, or Print.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Disclaimer Section -->
+          <div class="disclaimer-banner reveal-item">
+            <i data-lucide="info"></i>
+            <div>
+              <strong>Academic &amp; Classification Disclaimer:</strong>
+              TruthLens AI is a machine-learning-based text classification system, not a real-time fact-checking engine.
+              Model confidence reflects statistical similarity to patterns in the training corpus and does not prove factual truth or falsehood.
+              Always verify claims independently using trusted primary sources.
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== SECTION: ANALYZE NEWS ===================== -->
+        <section id="page-analyze" class="page-section" aria-label="Analyze News">
+          <div class="analyze-layout">
+            <!-- Input Card -->
+            <div class="card analyze-input-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Submit News Content for Analysis</h2>
+                  <p class="card-subtitle">Paste a news headline, full article, or load an educational sample</p>
+                </div>
+                <div class="header-actions">
+                  <button id="goToSamplesBtn" class="btn btn-secondary btn-sm" type="button">
+                    <i data-lucide="flask-conical"></i>
+                    <span>Load Sample</span>
+                  </button>
+                  <button id="clearInputBtn" class="btn btn-ghost btn-sm" type="button">
+                    <i data-lucide="eraser"></i>
+                    <span>Clear</span>
+                  </button>
+                </div>
+              </div>
+
+              <form id="analyzeForm" novalidate>
+                <div class="form-group">
+                  <label for="headlineInput" class="form-label">News Headline <span class="optional-tag">(Optional)</span></label>
+                  <input
+                    type="text"
+                    id="headlineInput"
+                    class="form-input"
+                    maxlength="300"
+                    placeholder="e.g., Central Bank Announces Quarterly Interest Rate Decision..."
+                    autocomplete="off"
+                  >
+                </div>
+
+                <div class="form-group">
+                  <div class="label-row">
+                    <label for="articleInput" class="form-label">Article Body / News Text <span class="required-star">*</span></label>
+                    <span class="hint-text">Min {{ min_length }} chars &amp; 5 words • Max {{ "{:,}".format(max_length) }} chars</span>
+                  </div>
+                  <textarea
+                    id="articleInput"
+                    class="form-textarea"
+                    rows="9"
+                    maxlength="{{ max_length }}"
+                    placeholder="Paste the full news article or excerpt here for NLP and Logistic Regression analysis..."
+                  ></textarea>
+                  <div class="counter-bar">
+                    <div class="counter-metrics">
+                      <span><strong id="charCount">0</strong> / {{ "{:,}".format(max_length) }} characters</span>
+                      <span class="divider-dot">•</span>
+                      <span><strong id="wordCount">0</strong> words</span>
+                    </div>
+                    <span id="lengthStatus" class="length-pill neutral">Waiting for text</span>
+                  </div>
+                </div>
+
+                <!-- Error Banner -->
+                <div id="analyzeErrorBox" class="inline-alert error hidden" role="alert">
+                  <i data-lucide="alert-circle"></i>
+                  <span id="analyzeErrorText"></span>
+                </div>
+
+                <div class="form-actions">
+                  <button id="analyzeSubmitBtn" class="btn btn-primary btn-lg" type="submit">
+                    <i data-lucide="scan-search"></i>
+                    <span>Analyze News</span>
+                  </button>
+                  <div id="analyzeLoadingBox" class="loading-inline hidden" aria-live="polite">
+                    <span class="spinner"></span>
+                    <span id="analyzeLoadingText">Preprocessing text &amp; running TF-IDF classifier...</span>
+                  </div>
+                </div>
+              </form>
+            </div>
+
+            <!-- Results Container (revealed on real backend response) -->
+            <div id="analysisResultPanel" class="result-panel hidden" aria-live="polite">
+              <!-- Primary Verdict Card -->
+              <div id="verdictCard" class="card verdict-card">
+                <div class="verdict-top">
+                  <div class="verdict-badge-wrap">
+                    <span id="verdictBadge" class="verdict-badge">REAL NEWS</span>
+                    <span id="lowConfBadge" class="low-conf-badge hidden">
+                      <i data-lucide="alert-triangle"></i>
+                      <span>Low Confidence</span>
+                    </span>
+                  </div>
+                  <div class="verdict-meta">
+                    <span title="Processing time"><i data-lucide="zap"></i> <span id="resTimeMs">0</span> ms</span>
+                    <span title="Timestamp"><i data-lucide="clock"></i> <span id="resTimestamp">--</span></span>
+                  </div>
+                </div>
+
+                <div class="verdict-main">
+                  <div class="confidence-block">
+                    <span class="confidence-caption">Model Confidence</span>
+                    <div class="confidence-number" id="resConfidence">0.0%</div>
+                  </div>
+                  <div class="probability-bars">
+                    <div class="prob-row">
+                      <div class="prob-label-row">
+                        <span>REAL NEWS Probability</span>
+                        <strong id="probRealVal">0%</strong>
+                      </div>
+                      <div class="progress-track">
+                        <div id="probRealBar" class="progress-fill real" style="width: 0%"></div>
+                      </div>
+                    </div>
+                    <div class="prob-row">
+                      <div class="prob-label-row">
+                        <span>FAKE NEWS Probability</span>
+                        <strong id="probFakeVal">0%</strong>
+                      </div>
+                      <div class="progress-track">
+                        <div id="probFakeBar" class="progress-fill fake" style="width: 0%"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <p id="resExplanation" class="verdict-explanation"></p>
+
+                <!-- Top Influential Terms from Model -->
+                <div id="influencesSection" class="influences-box">
+                  <div class="influences-col">
+                    <h5><i data-lucide="trending-up"></i> Terms Leaning REAL (Model Weights)</h5>
+                    <div id="realSignalsList" class="token-chip-list"></div>
+                  </div>
+                  <div class="influences-col">
+                    <h5><i data-lucide="trending-down"></i> Terms Leaning FAKE (Model Weights)</h5>
+                    <div id="fakeSignalsList" class="token-chip-list"></div>
+                  </div>
+                </div>
+
+                <!-- Export / Print Actions -->
+                <div class="report-toolbar">
+                  <span class="report-label"><i data-lucide="file-text"></i> Export Analysis Report:</span>
+                  <div class="report-buttons">
+                    <button id="downloadTxtBtn" class="btn btn-secondary btn-sm" type="button">
+                      <i data-lucide="download"></i>
+                      <span>Download TXT</span>
+                    </button>
+                    <button id="downloadJsonBtn" class="btn btn-secondary btn-sm" type="button">
+                      <i data-lucide="braces"></i>
+                      <span>Download JSON</span>
+                    </button>
+                    <button id="printReportBtn" class="btn btn-secondary btn-sm" type="button">
+                      <i data-lucide="printer"></i>
+                      <span>Print Report</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Text Statistics + Linguistic Indicators Grid -->
+              <div class="dashboard-grid-2">
+                <div class="card">
+                  <div class="card-header">
+                    <div>
+                      <h3 class="card-title">Text Statistics</h3>
+                      <p class="card-subtitle">Quantitative structure of the submitted content</p>
+                    </div>
+                  </div>
+                  <div id="textStatsGrid" class="stats-grid-9"></div>
+                </div>
+
+                <div class="card">
+                  <div class="card-header">
+                    <div>
+                      <h3 class="card-title">Suspicious Linguistic Indicators</h3>
+                      <p class="card-subtitle">Stylistic signals only — not proof of falsehood</p>
+                    </div>
+                    <span id="indicatorCountPill" class="count-pill">0 detected</span>
+                  </div>
+                  <div id="indicatorsList" class="indicators-list"></div>
+                </div>
+              </div>
+
+              <!-- Result Disclaimer -->
+              <div class="disclaimer-banner compact">
+                <i data-lucide="shield"></i>
+                <span id="resDisclaimer"></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== SECTION: ANALYSIS HISTORY ===================== -->
+        <section id="page-history" class="page-section" aria-label="Analysis History">
+          <div class="info-strip">
+            <i data-lucide="hard-drive"></i>
+            <span>
+              <strong>Local Browser Storage:</strong> Your analysis history is saved strictly inside this browser's <code>localStorage</code> and persists across page reloads. No external database is used.
+            </span>
+          </div>
+
+          <div class="card">
+            <div class="history-toolbar">
+              <div class="search-box">
+                <i data-lucide="search"></i>
+                <input type="text" id="historySearchInput" placeholder="Search headlines, excerpts, or IDs...">
+              </div>
+              <div class="filter-controls">
+                <select id="historyFilterSelect" class="form-select" aria-label="Filter predictions">
+                  <option value="ALL">All Predictions</option>
+                  <option value="REAL">REAL NEWS Only</option>
+                  <option value="FAKE">FAKE NEWS Only</option>
+                  <option value="LOW">Low Confidence</option>
+                </select>
+                <select id="historySortSelect" class="form-select" aria-label="Sort history">
+                  <option value="newest">Newest First</option>
+                  <option value="oldest">Oldest First</option>
+                </select>
+                <button id="clearAllHistoryBtn" class="btn btn-danger-outline btn-sm" type="button">
+                  <i data-lucide="trash-2"></i>
+                  <span>Clear All</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="historyTableWrapper" class="history-list"></div>
+          </div>
+        </section>
+
+        <!-- ===================== SECTION: SAMPLE NEWS ===================== -->
+        <section id="page-samples" class="page-section" aria-label="Sample News">
+          <div class="info-strip">
+            <i data-lucide="graduation-cap"></i>
+            <span>
+              <strong>Educational Examples:</strong> Click any sample below to load it into the analyzer and run a live prediction using the trained TF-IDF + Logistic Regression model. Predictions are never hardcoded.
+            </span>
+          </div>
+
+          <div id="samplesGrid" class="samples-grid"></div>
+        </section>
+
+        <!-- ===================== SECTION: MODEL INSIGHTS ===================== -->
+        <section id="page-model" class="page-section" aria-label="Model Insights">
+          <div id="modelInsightsContent">
+            <!-- Top Metrics Row -->
+            <div class="kpi-grid">
+              <div class="card kpi-card">
+                <div class="kpi-header">
+                  <span class="kpi-label">Accuracy</span>
+                  <div class="kpi-icon blue"><i data-lucide="target"></i></div>
+                </div>
+                <div class="kpi-value" id="miAccuracy">--</div>
+                <div class="kpi-meta">Held-out test set</div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-header">
+                  <span class="kpi-label">Precision (Weighted)</span>
+                  <div class="kpi-icon green"><i data-lucide="crosshair"></i></div>
+                </div>
+                <div class="kpi-value" id="miPrecision">--</div>
+                <div class="kpi-meta">Positive predictive value</div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-header">
+                  <span class="kpi-label">Recall (Weighted)</span>
+                  <div class="kpi-icon indigo"><i data-lucide="radar"></i></div>
+                </div>
+                <div class="kpi-value" id="miRecall">--</div>
+                <div class="kpi-meta">Class sensitivity</div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-header">
+                  <span class="kpi-label">F1-Score (Weighted)</span>
+                  <div class="kpi-icon amber"><i data-lucide="award"></i></div>
+                </div>
+                <div class="kpi-value" id="miF1">--</div>
+                <div class="kpi-meta">Harmonic mean</div>
+              </div>
+            </div>
+
+            <!-- Metadata + Confusion Matrix -->
+            <div class="dashboard-grid-2">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title">Model Architecture &amp; Training Metadata</h3>
+                    <p class="card-subtitle">Live metadata read from evaluated artifacts</p>
+                  </div>
+                </div>
+                <dl class="spec-list">
+                  <div class="spec-row"><dt>Model Name</dt><dd id="miName">--</dd></div>
+                  <div class="spec-row"><dt>Algorithm</dt><dd id="miAlgorithm">--</dd></div>
+                  <div class="spec-row"><dt>Feature Extraction</dt><dd id="miFeatures">--</dd></div>
+                  <div class="spec-row"><dt>Dataset</dt><dd id="miDataset">--</dd></div>
+                  <div class="spec-row"><dt>Training Date (UTC)</dt><dd id="miDate">--</dd></div>
+                  <div class="spec-row"><dt>Training Records</dt><dd id="miTrainCount">--</dd></div>
+                  <div class="spec-row"><dt>Testing Records</dt><dd id="miTestCount">--</dd></div>
+                  <div class="spec-row"><dt>Vocabulary Size</dt><dd id="miVocabSize">--</dd></div>
+                </dl>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title">Confusion Matrix (Test Set)</h3>
+                    <p class="card-subtitle">Actual labels vs. model predictions</p>
+                  </div>
+                </div>
+                <div id="confusionMatrixContainer" class="cm-container">
+                  <div class="empty-state compact">
+                    <i data-lucide="grid"></i>
+                    <p>Metrics unavailable</p>
+                    <span>Train the model to inspect evaluation confusion matrix.</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Per-Class Chart & Top Model Weights -->
+            <div class="dashboard-grid-2">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title">Per-Class Performance</h3>
+                    <p class="card-subtitle">Precision, Recall, and F1-Score for REAL vs. FAKE</p>
+                  </div>
+                </div>
+                <div class="chart-container">
+                  <canvas id="modelMetricsChart"></canvas>
+                  <div id="modelMetricsEmptyState" class="empty-state">
+                    <i data-lucide="bar-chart-2"></i>
+                    <p>Per-class metrics unavailable</p>
+                    <span>Train the model to inspect REAL vs. FAKE precision, recall, and F1 scores.</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title">Top Weighted Vocabulary Features</h3>
+                    <p class="card-subtitle">Highest-magnitude Logistic Regression coefficients</p>
+                  </div>
+                </div>
+                <div class="influences-box no-border">
+                  <div class="influences-col">
+                    <h5><i data-lucide="check-circle-2"></i> Strongest REAL Terms</h5>
+                    <div id="globalRealTerms" class="token-chip-list"></div>
+                  </div>
+                  <div class="influences-col">
+                    <h5><i data-lucide="alert-octagon"></i> Strongest FAKE Terms</h5>
+                    <div id="globalFakeTerms" class="token-chip-list"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Educational Explanation of TF-IDF + Logistic Regression -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">How TF-IDF &amp; Logistic Regression Work</h3>
+                  <p class="card-subtitle">Plain-language explanation of the underlying mathematics</p>
+                </div>
+              </div>
+              <div class="two-col-prose">
+                <div class="prose-box">
+                  <h4>1. TF-IDF Vectorization</h4>
+                  <p>
+                    <strong>Term Frequency–Inverse Document Frequency (TF-IDF)</strong> converts cleaned words and two-word phrases (bigrams) into numerical vectors. Words that appear frequently in a specific article but rarely across the wider corpus receive higher weights, while overly common filler terms are down-weighted.
+                  </p>
+                </div>
+                <div class="prose-box">
+                  <h4>2. Logistic Regression Classifier</h4>
+                  <p>
+                    <strong>Logistic Regression</strong> learns a positive or negative weight for every n-gram in the TF-IDF vocabulary. For a new article, it computes the weighted sum of its features and passes it through a sigmoid function to output calibrated probabilities for <em>REAL NEWS</em> and <em>FAKE NEWS</em>.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Model Scope & Limitations -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Model Scope &amp; Limitations</h3>
+                  <p class="card-subtitle">Important boundaries for interpreting classification confidence</p>
+                </div>
+              </div>
+              <ul class="clean-list">
+                <li><strong>Stylistic Classification Only:</strong> The model predicts similarity to writing styles in the historical ISOT dataset; it does not verify factual claims against external databases or live news feeds.</li>
+                <li><strong>Domain &amp; Topic Shift:</strong> Articles covering new topics, satire, opinion editorials, or non-English phrases outside the 25,000-term vocabulary may yield lower confidence scores.</li>
+                <li><strong>Input Length Sensitivity:</strong> Very brief headlines contain fewer TF-IDF features than full articles, so confidence should always be paired with independent source verification.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== SECTION: ABOUT PROJECT ===================== -->
+        <section id="page-about" class="page-section" aria-label="About Project">
+          <div class="card about-hero">
+            <div class="badge-pill">Final-Year Academic Project • AI / ML / NLP</div>
+            <h2>TruthLens AI – Intelligent Fake News Detection System</h2>
+            <p>
+              TruthLens AI is an intelligent news text classification application that uses Natural Language Processing and machine learning techniques to identify potentially misleading news content. Built as a self-contained local web platform, it pairs transparent model explanations with linguistic pattern analysis.
+            </p>
+            <div class="tech-pills">
+              <span class="tech-pill">Python 3.11</span>
+              <span class="tech-pill">Flask</span>
+              <span class="tech-pill">Scikit-learn</span>
+              <span class="tech-pill">TF-IDF</span>
+              <span class="tech-pill">Logistic Regression</span>
+              <span class="tech-pill">NLTK</span>
+              <span class="tech-pill">HTML5 / CSS3 / JS</span>
+              <span class="tech-pill">Chart.js</span>
+              <span class="tech-pill">LocalStorage</span>
+            </div>
+          </div>
+
+          <div class="dashboard-grid-2">
+            <div class="card">
+              <h3 class="card-title">Problem Statement</h3>
+              <p class="body-copy">
+                The rapid spread of fabricated and sensationalized news across digital platforms undermines public trust and makes manual verification difficult at scale. Readers often lack accessible tools to inspect linguistic cues and statistical credibility signals before sharing articles.
+              </p>
+              <h3 class="card-title mt-lg">Objectives</h3>
+              <ul class="clean-list">
+                <li>Build an end-to-end NLP preprocessing and TF-IDF feature extraction pipeline.</li>
+                <li>Train and rigorously evaluate a reproducible Logistic Regression classifier on a public dataset.</li>
+                <li>Deliver real-time predictions with calibrated confidence and low-confidence warnings.</li>
+                <li>Surface surface text statistics and suspicious stylistic indicators transparently.</li>
+                <li>Provide persistent browser-side history, interactive analytics, and exportable reports.</li>
+              </ul>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title">Proposed Solution &amp; Architecture</h3>
+              <p class="body-copy">
+                TruthLens AI separates concerns cleanly into four local layers—operating completely offline without paid APIs or external databases:
+              </p>
+              <div class="arch-stack">
+                <div class="arch-layer"><strong>Presentation Layer:</strong> Responsive SaaS dashboard (HTML5, CSS3, ES6+, Chart.js, LocalStorage).</div>
+                <div class="arch-layer"><strong>API Layer:</strong> Flask REST endpoints with input validation, payload caps, and security headers.</div>
+                <div class="arch-layer"><strong>NLP &amp; Analytics Layer:</strong> Text cleaning, negation-safe stopword filtering, statistics, and stylistic auditing.</div>
+                <div class="arch-layer"><strong>ML Inference Layer:</strong> Persisted Joblib TF-IDF Vectorizer + Logistic Regression model.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dashboard-grid-2">
+            <div class="card">
+              <h3 class="card-title">System Limitations</h3>
+              <ul class="clean-list">
+                <li><strong>Not a Fact-Checker:</strong> Classifies linguistic and lexical patterns learned from historical news corpora—it does not verify claims against external knowledge bases.</li>
+                <li><strong>Dataset &amp; Domain Shift:</strong> Performance reflects the topics and era of the training dataset; emerging slang, satire, or non-English text may yield lower confidence.</li>
+                <li><strong>Short Inputs:</strong> Very brief headlines provide fewer TF-IDF signals than full-length articles.</li>
+              </ul>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title">Future Enhancements</h3>
+              <ul class="clean-list">
+                <li>Transformer-based fine-tuning (e.g., DistilBERT / RoBERTa) for deeper semantic context.</li>
+                <li>Multilingual fake news detection pipelines across regional languages.</li>
+                <li>Cross-referencing claims against open fact-check APIs and citation networks.</li>
+                <li>PDF report export and batch CSV article screening for researchers.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Detail Modal (for History / Recent Activity inspection) -->
+  <div id="detailModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="detailModalTitle" class="modal-title">Analysis Record Details</h3>
+          <p id="detailModalSubtitle" class="modal-subtitle"></p>
+        </div>
+        <button id="closeDetailModalBtn" class="icon-btn" aria-label="Close modal">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div id="detailModalBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="modalDownloadTxtBtn" class="btn btn-secondary btn-sm" type="button">
+          <i data-lucide="download"></i><span>Download TXT</span>
+        </button>
+        <button id="modalDownloadJsonBtn" class="btn btn-secondary btn-sm" type="button">
+          <i data-lucide="braces"></i><span>Download JSON</span>
+        </button>
+        <button id="modalPrintBtn" class="btn btn-secondary btn-sm" type="button">
+          <i data-lucide="printer"></i><span>Print</span>
+        </button>
+        <button id="modalCloseFooterBtn" class="btn btn-primary btn-sm" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="confirmModalTitle" class="modal-title">Confirm Action</h3>
+        <button id="closeConfirmModalBtn" class="icon-btn" aria-label="Close confirmation">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalMessage" class="body-copy"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="confirmCancelBtn" class="btn btn-secondary btn-sm" type="button">Cancel</button>
+        <button id="confirmProceedBtn" class="btn btn-danger btn-sm" type="button">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print-Only Clean Report Container -->
+  <div id="printReportArea" class="print-only"></div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='js/history.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

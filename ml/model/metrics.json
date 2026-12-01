@@ -1,0 +1,193 @@
+{
+  "model_name": "TruthLens NLP Classifier v1.0",
+  "algorithm": "Logistic Regression (L2 Regularized, Balanced Class Weights)",
+  "feature_extraction": "TF-IDF Vectorizer (1-2 n-grams, max_features=25000, min_df=3, max_df=0.9, sublinear_tf=True)",
+  "vocabulary_size": 25000,
+  "dataset_name": "ISOT Fake News Dataset (True.csv + Fake.csv)",
+  "training_date": "2026-12-01T03:24:20.183583+00:00",
+  "total_records": 39066,
+  "training_records": 31252,
+  "testing_records": 7814,
+  "class_distribution": {
+    "REAL": 21167,
+    "FAKE": 17899
+  },
+  "metrics": {
+    "accuracy": 0.9895,
+    "precision": 0.9895,
+    "recall": 0.9895,
+    "f1_score": 0.9895,
+    "per_class": {
+      "FAKE": {
+        "precision": 0.9941,
+        "recall": 0.983,
+        "f1_score": 0.9885
+      },
+      "REAL": {
+        "precision": 0.9857,
+        "recall": 0.995,
+        "f1_score": 0.9904
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "FAKE NEWS",
+        "REAL NEWS"
+      ],
+      "matrix": [
+        [
+          3519,
+          61
+        ],
+        [
+          21,
+          4213
+        ]
+      ],
+      "true_fake": 3519,
+      "false_real": 61,
+      "false_fake": 21,
+      "true_real": 4213
+    }
+  },
+  "classification_report": "              precision    recall  f1-score   support\n\n   FAKE NEWS     0.9941    0.9830    0.9885      3580\n   REAL NEWS     0.9857    0.9950    0.9904      4234\n\n    accuracy                         0.9895      7814\n   macro avg     0.9899    0.9890    0.9894      7814\nweighted avg     0.9895    0.9895    0.9895      7814\n",
+  "top_features": {
+    "real_indicators": [
+      {
+        "term": "said",
+        "weight": 16.5781
+      },
+      {
+        "term": "president donald",
+        "weight": 7.5946
+      },
+      {
+        "term": "wednesday",
+        "weight": 6.4921
+      },
+      {
+        "term": "tuesday",
+        "weight": 6.1553
+      },
+      {
+        "term": "thursday",
+        "weight": 5.8161
+      },
+      {
+        "term": "republican",
+        "weight": 5.4286
+      },
+      {
+        "term": "friday",
+        "weight": 5.208
+      },
+      {
+        "term": "monday",
+        "weight": 4.6302
+      },
+      {
+        "term": "nov",
+        "weight": 4.4878
+      },
+      {
+        "term": "said statement",
+        "weight": 4.3314
+      },
+      {
+        "term": "that",
+        "weight": 4.3226
+      },
+      {
+        "term": "minister",
+        "weight": 3.9963
+      },
+      {
+        "term": "democratic",
+        "weight": 3.9724
+      },
+      {
+        "term": "president barack",
+        "weight": 3.8481
+      },
+      {
+        "term": "spokesman",
+        "weight": 3.8229
+      }
+    ],
+    "fake_indicators": [
+      {
+        "term": "via",
+        "weight": 13.6101
+      },
+      {
+        "term": "video",
+        "weight": 13.3969
+      },
+      {
+        "term": "read",
+        "weight": 8.768
+      },
+      {
+        "term": "us",
+        "weight": 7.1245
+      },
+      {
+        "term": "president trump",
+        "weight": 6.9752
+      },
+      {
+        "term": "gop",
+        "weight": 6.7048
+      },
+      {
+        "term": "featured image",
+        "weight": 6.6734
+      },
+      {
+        "term": "image",
+        "weight": 6.6717
+      },
+      {
+        "term": "featured",
+        "weight": 6.6243
+      },
+      {
+        "term": "obama",
+        "weight": 6.3673
+      },
+      {
+        "term": "image via",
+        "weight": 5.7458
+      },
+      {
+        "term": "watch",
+        "weight": 5.7153
+      },
+      {
+        "term": "america",
+        "weight": 5.324
+      },
+      {
+        "term": "breaking",
+        "weight": 5.1148
+      },
+      {
+        "term": "hillary",
+        "weight": 5.1037
+      }
+    ]
+  },
+  "hyperparameters": {
+    "test_size": 0.2,
+    "random_state": 42,
+    "tfidf_max_features": 25000,
+    "tfidf_ngram_range": [
+      1,
+      2
+    ],
+    "tfidf_min_df": 3,
+    "tfidf_max_df": 0.9,
+    "logreg_C": 2.0,
+    "logreg_max_iter": 1000
+  }
+}
